@@ -8,15 +8,15 @@ import Footer from "../../components/landing/Footer";
 
 const LandingPage = () => {
   return (
-    <div className="bg-[#ffffff] text-gray-600">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0B1120] text-slate-800 dark:text-slate-200">
       <Header />
       <main>
         <Hero />
         <Features />
         <Testimonials />
         <Faqs />
-        <Footer />
       </main>
+      <Footer />
     </div>
   );
 };

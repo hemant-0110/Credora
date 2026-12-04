@@ -1,4 +1,4 @@
-name: Finvoice AI CI
+name: Credora CI
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 jobs:
-  build:
+  build-and-test:
     runs-on: ubuntu-latest
 
     steps:
@@ -19,19 +19,25 @@ jobs:
         with:
           node-version: 20
 
-      # Backend
       - name: Install backend dependencies
         working-directory: backend
-        run: npm install
+        run: npm ci
 
-      - name: Backend sanity check
+      - name: Run backend tests
         working-directory: backend
-        run: node -e "console.log('Backend CI OK')"
+        run: npm test
 
-      # Frontend
       - name: Install frontend dependencies
         working-directory: frontend/invoice-generator
-        run: npm install
+        run: npm ci
+
+      - name: Run frontend tests
+        working-directory: frontend/invoice-generator
+        run: npm test
+
+      - name: Lint frontend
+        working-directory: frontend/invoice-generator
+        run: npm run lint
 
       - name: Build frontend
         working-directory: frontend/invoice-generator

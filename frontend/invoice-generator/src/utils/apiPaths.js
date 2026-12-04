@@ -1,24 +1,85 @@
-export const BASE_URL = "https://finvoice-ai-backend.onrender.com";
+export const BASE_URL =
+  typeof __CREDORA_API_URL__ !== "undefined" && __CREDORA_API_URL__
+    ? __CREDORA_API_URL__
+    : "http://localhost:8000";
 
 export const API_PATHS = {
+  HEALTH: "/api/health",
+  SEARCH: "/api/search",
   AUTH: {
-    REGISTER: "/api/auth/register", // Signup
-    LOGIN: "/api/auth/login", // Authenticate user & return JWT token
-    GET_PROFILE: "/api/auth/me", // Get logged-in user details
-    UPDATE_PROFILE: "/api/auth/me", // update profile details (PUT)
+    REGISTER: "/api/auth/register",
+    LOGIN: "/api/auth/login",
+    REFRESH: "/api/auth/refresh",
+    LOGOUT: "/api/auth/logout",
+    GET_PROFILE: "/api/auth/me",
+    UPDATE_PROFILE: "/api/auth/me",
+    FORGOT_PASSWORD: "/api/auth/forgot-password",
+    RESET_PASSWORD: "/api/auth/reset-password",
+    VERIFY_EMAIL: "/api/auth/verify-email",
+    RESEND_VERIFICATION: "/api/auth/resend-verification",
+    CHANGE_PASSWORD: "/api/auth/change-password",
   },
-
-  INVOICE:{
-    CREATE: "/api/invoices/",
-    GET_ALL_INVOICES: "/api/invoices/",
-    GET_INVOICE_BY_ID: (id)=>`/api/invoices/${id}`,
-    UPDATE_INVOICE: (id)=>`/api/invoices/${id}`,
-    DELETE_INVOICE: (id)=>`/api/invoices/${id}`,
+  CUSTOMERS: {
+    LIST: "/api/customers",
+    CREATE: "/api/customers",
+    BY_ID: (id) => `/api/customers/${id}`,
+    UPDATE: (id) => `/api/customers/${id}`,
+    DELETE: (id) => `/api/customers/${id}`,
   },
-
+  INVOICE: {
+    CREATE: "/api/invoices",
+    GET_ALL_INVOICES: "/api/invoices",
+    NEXT_NUMBER: "/api/invoices/next-number",
+    GET_INVOICE_BY_ID: (id) => `/api/invoices/${id}`,
+    UPDATE_INVOICE: (id) => `/api/invoices/${id}`,
+    DELETE_INVOICE: (id) => `/api/invoices/${id}`,
+    DUPLICATE: (id) => `/api/invoices/${id}/duplicate`,
+    SEND: (id) => `/api/invoices/${id}/send`,
+    PDF: (id) => `/api/invoices/${id}/pdf`,
+  },
+  EXPENSES: {
+    LIST: "/api/expenses",
+    CREATE: "/api/expenses",
+    UPDATE: (id) => `/api/expenses/${id}`,
+    DELETE: (id) => `/api/expenses/${id}`,
+  },
+  PAYMENTS: {
+    LIST: "/api/payments",
+    CREATE: "/api/payments",
+    BY_ID: (id) => `/api/payments/${id}`,
+    REFUND: (id) => `/api/payments/${id}/refund`,
+  },
+  REPORTS: {
+    OVERVIEW: "/api/reports/overview",
+    REVENUE: "/api/reports/revenue",
+    EXPENSES: "/api/reports/expenses",
+    PROFIT_LOSS: "/api/reports/profit-loss",
+    DETAILED: "/api/reports/detailed",
+    EXPORT: "/api/reports/export",
+  },
   AI: {
-    PARSE_INVOICE_TEXT: '/api/ai/parse-text',
-    GENERATE_REMINDER: '/api/ai/generate-reminder',
-    GET_DASHBOARD_SUMMARY: '/api/ai/dashboard-summary'
-  }
+    STATUS: "/api/ai/status",
+    GENERATE_INVOICE: "/api/ai/generate-invoice",
+    PARSE_INVOICE_TEXT: "/api/ai/parse-text",
+    FINANCIAL_ASSISTANT: "/api/ai/financial-assistant",
+    CATEGORISE_EXPENSE: "/api/ai/categorise-expense",
+    GENERATE_REMINDER: "/api/ai/generate-reminder",
+    SEND_REMINDER: "/api/ai/send-reminder",
+    EXTRACT_DOCUMENT: "/api/ai/extract-document",
+    FINANCIAL_INSIGHTS: "/api/ai/financial-insights",
+    GET_DASHBOARD_SUMMARY: "/api/ai/dashboard-summary",
+  },
+  NOTIFICATIONS: {
+    LIST: "/api/notifications",
+    MARK_READ: (id) => `/api/notifications/${id}/read`,
+    MARK_ALL_READ: "/api/notifications/read-all",
+    DELETE: (id) => `/api/notifications/${id}`,
+  },
+  SETTINGS: {
+    GET: "/api/settings",
+    UPDATE: "/api/settings",
+    UPLOAD_LOGO: "/api/settings/logo",
+    EXPORT_DATA: "/api/settings/export",
+    DELETE_ACCOUNT: "/api/settings/account",
+  },
 };

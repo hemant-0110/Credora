@@ -1,141 +1,156 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useCallback } from "react";
+import {
+  Copy,
+  CreditCard,
+  Download,
+  Edit,
+  FileText,
+  Loader2,
+  Mail,
+  Plus,
+  Search,
+  Send,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
 import axiosInstance from "../../utils/axiosInstance";
 import { API_PATHS } from "../../utils/apiPaths";
 import {
-  Loader2,
-  Trash2,
-  Edit,
-  Search,
-  FileText,
-  Plus,
-  AlertCircle,
-  Sparkles,
-  Mail,
-} from "lucide-react";
-import moment from "moment";
-import { useNavigate } from "react-router-dom";
+  INVOICE_STATUSES,
+  formatCurrency,
+  formatShortDate,
+  getStatusBadgeClass,
+} from "../../utils/helper";
 import Button from "../../components/ui/Button";
+import ConfirmModal from "../../components/ui/ConfirmModal";
 import CreateWithAIModal from "../../components/invoices/CreateWithAIModal";
 import ReminderModal from "../../components/invoices/ReminderModal";
+import SendInvoiceModal from "../../components/invoices/SendInvoiceModal";
+import RecordPaymentModal from "../../components/payments/RecordPaymentModal";
 
 const AllInvoices = () => {
+  const navigate = useNavigate();
   const [invoices, setInvoices] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [statusChangeLoading, setStatusChangeLoading] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [page, setPage] = useState(1);
+
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
-  const [isReminderModalOpen, setIsReminderModalOpen] = useState(false);
-  const [selectedInvoiceId, setSelectedInvoiceId] = useState(null);
-  const navigate = useNavigate();
+  const [reminderInvoiceId, setReminderInvoiceId] = useState(null);
+  const [sendInvoice, setSendInvoice] = useState(null);
+  const [paymentInvoice, setPaymentInvoice] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const fetchInvoices = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await axiosInstance.get(API_PATHS.INVOICE.GET_ALL_INVOICES, {
+        params: {
+          status: statusFilter,
+          q: searchTerm,
+          page,
+          limit: 20,
+        },
+      });
+      setInvoices(res.data.invoices || []);
+      setPagination(res.data.pagination || { page: 1, pages: 1, total: 0 });
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to load invoices.");
+    } finally {
+      setLoading(false);
+    }
+  }, [statusFilter, searchTerm, page]);
 
   useEffect(() => {
-    const fetchInvoices = async () => {
-      try {
-        const response = await axiosInstance.get(
-          API_PATHS.INVOICE.GET_ALL_INVOICES
-        );
-        setInvoices(
-          response.data.sort(
-            (a, b) => new Date(b.invoiceDate) - new Date(a.invoiceDate)
-          )
-        );
-      } catch (err) {
-        setError("Failed to fetch invoices.");
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
+    const t = setTimeout(fetchInvoices, 200);
+    return () => clearTimeout(t);
+  }, [fetchInvoices]);
 
-    fetchInvoices();
-  }, []);
-
-  const handleDelete = async (id) => {
-     if (window.confirm('Are you sure you want to delete this invoice?')) {
-      try {
-        await axiosInstance.delete(API_PATHS.INVOICE.DELETE_INVOICE(id));
-        setInvoices(invoices.filter(invoice => invoice._id !== id));
-      } catch (err) {
-        setError('Failed to delete invoice.');
-        console.error(err);
-      }
-    }
-  };
-
-  const handleStatusChange = async (invoice) => {
-    setStatusChangeLoading(invoice._id);
+  const handleDuplicate = async (id) => {
     try {
-      const newStatus = invoice.status === 'Paid' ? 'Unpaid' : 'Paid';
-      const updatedInvoice = { ...invoice, status: newStatus };
-      
-      const response = await axiosInstance.put(API_PATHS.INVOICE.UPDATE_INVOICE(invoice._id), updatedInvoice);
-      
-      setInvoices(invoices.map(inv => inv._id === invoice._id ? response.data : inv));
+      const res = await axiosInstance.post(API_PATHS.INVOICE.DUPLICATE(id));
+      toast.success(`Duplicated as ${res.data.invoiceNumber}`);
+      fetchInvoices();
     } catch (err) {
-      setError('Failed to update invoice status.');
-      console.error(err);
-    } finally {
-      setStatusChangeLoading(null);
+      toast.error(err.response?.data?.message || "Failed to duplicate invoice.");
     }
   };
 
-  const handleOpenReminderModal = (invoiceId) => {
-    setSelectedInvoiceId(invoiceId);
-    setIsReminderModalOpen(true);
+  const handleDownloadPdf = async (inv) => {
+    try {
+      const res = await axiosInstance.get(API_PATHS.INVOICE.PDF(inv._id), {
+        responseType: "blob",
+      });
+      const url = window.URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${inv.invoiceNumber}.pdf`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      toast.error("Failed to download invoice PDF.");
+    }
   };
 
-  const filteredInvoices = useMemo(() => {
-    return invoices
-      .filter(
-        (invoice) => statusFilter === "All" || invoice.status === statusFilter
-      )
-      .filter(
-        (invoice) =>
-          invoice.invoiceNumber
-            .toLowerCase()
-            .includes(searchTerm.toLowerCase()) ||
-          invoice.billTo.clientName
-            .toLowerCase()
-            .includes(searchTerm.toLowerCase())
-      );
-  }, [invoices, searchTerm, statusFilter]);
-
-  if (loading) {
-    return (
-      <div className="flex justify-center itw-8 h-8 animate-spin text-blue-600">
-        <Loader2 className="" />
-      </div>
-    );
-  }
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await axiosInstance.delete(API_PATHS.INVOICE.DELETE_INVOICE(deleteTarget._id));
+      toast.success("Invoice deleted.");
+      setDeleteTarget(null);
+      fetchInvoices();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to delete invoice.");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
-      <CreateWithAIModal
-        isOpen={isAiModalOpen}
-        onClose={() => setIsAiModalOpen(false)}
-      />
+      <CreateWithAIModal isOpen={isAiModalOpen} onClose={() => setIsAiModalOpen(false)} />
       <ReminderModal
-        isOpen={isReminderModalOpen}
-        onClose={() => setIsReminderModalOpen(false)}
-        invoiceId={selectedInvoiceId}
+        isOpen={Boolean(reminderInvoiceId)}
+        onClose={() => setReminderInvoiceId(null)}
+        invoiceId={reminderInvoiceId}
       />
+      <SendInvoiceModal
+        isOpen={Boolean(sendInvoice)}
+        onClose={() => setSendInvoice(null)}
+        invoice={sendInvoice}
+        onSent={() => fetchInvoices()}
+      />
+      <RecordPaymentModal
+        isOpen={Boolean(paymentInvoice)}
+        onClose={() => setPaymentInvoice(null)}
+        invoice={paymentInvoice}
+        onRecorded={() => fetchInvoices()}
+      />
+      <ConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteConfirm}
+        isLoading={deleting}
+        title={`Delete ${deleteTarget?.invoiceNumber}?`}
+        message="This permanently removes the invoice. Invoices with recorded payments must be cancelled or refunded first."
+        confirmLabel="Delete Invoice"
+      />
+
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">
-            All Invoices
-          </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Manage all your invoices in one place.
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Invoices</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            Create, send, track payments, and export professional PDF invoices.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => setIsAiModalOpen(true)}
-            icon={Sparkles}
-          >
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={() => setIsAiModalOpen(true)} icon={Sparkles}>
             Create with AI
           </Button>
           <Button onClick={() => navigate("/invoices/new")} icon={Plus}>
@@ -144,111 +159,210 @@ const AllInvoices = () => {
         </div>
       </div>
 
-      {error && (
-        <div className="p-4 rounded-lg bg-red-50 border border-red-200">
-          <div className="flex items-start">
-            <AlertCircle className="w-5 h-5 text-red-600 mt-0.5 mr-3" />
-            <div className="flex-1">
-              <h3 className="text-sm font-medium text-red-800 mb-1">Error</h3>
-              <p className="text-sm text-red-700">{error}</p>
-            </div>
+      <div className="bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
+        <div className="p-4 border-b border-[#E2E8F0] dark:border-slate-800 flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search by invoice # or customer..."
+              value={searchTerm}
+              onChange={(e) => {
+                setPage(1);
+                setSearchTerm(e.target.value);
+              }}
+              className="w-full h-10 pl-9 pr-4 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-[#F8FAFC] dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#3157D5]/30"
+            />
           </div>
-        </div>
-      )}
-
-      <div className="bg-white border border-slate-200 rounded-lg shadow-sm">
-        <div className="p-4 sm:p-6 border-b border-slate-200">
-          <div className="flex flex-col sm:flex-row gap-4">
-            <div className="relative flex-grow">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Search className="w-5 h-5 text-slate-400" />
-              </div>
-              <input
-                type="text"
-                placeholder="Search by invoice # or client..."
-                className="w-full h-10 pl-10 pr-4 py-2 border border-slate-200 rounded-lg bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-            <div className="flex-shrink-0">
-              <select
-                className="w-full sm:w-auto h-10 px-3 py-2 border border-slate-200 rounded-lg bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
-                <option value="All">All Statuses</option>
-                <option value="Paid">Paid</option>
-                <option value="Pending">Pending</option>
-                <option value="Unpaid">Unpaid</option>
-              </select>
-            </div>
-          </div>
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setPage(1);
+              setStatusFilter(e.target.value);
+            }}
+            className="h-10 px-3 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white"
+          >
+            <option value="All">All Statuses</option>
+            {INVOICE_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
         </div>
 
-        {filteredInvoices.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 text-center">
-            <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4">
-              <FileText className="w-8 h-8 text-slate-400" />
+        {loading ? (
+          <div className="flex justify-center items-center py-16">
+            <Loader2 className="w-7 h-7 animate-spin text-[#3157D5]" />
+          </div>
+        ) : invoices.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-14 px-4 text-center">
+            <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-3">
+              <FileText className="w-6 h-6 text-slate-400" />
             </div>
-            <h3 className="text-lg font-medium text-slate-900 mb-2">No invoices found</h3>
-            <p className="text-slate-500 mb-6 max-w-md">Your search or filter criteria did not match any invoices. Try adjusting your search.</p>
-            {invoices.length === 0 && (
-              <Button onClick={() => navigate('/invoices/new')} icon={Plus}>Create First Invoice</Button>
-            )}
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+              No invoices found
+            </h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-5 max-w-md">
+              {searchTerm || statusFilter !== "All"
+                ? "Try clearing your search or status filter."
+                : "Create your first invoice manually or using Credora Intelligence."}
+            </p>
+            <Button onClick={() => navigate("/invoices/new")} icon={Plus}>
+              Create Invoice
+            </Button>
           </div>
         ) : (
-          <div className="w-[90vw] md:w-auto overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200">
-              <thead className="bg-slate-50">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-[#F8FAFC] dark:bg-slate-800/50 text-xs text-slate-500 uppercase">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Invoice #</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Client</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Amount</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Due Date</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Status</th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-slate-500 uppercase tracking-wider">Actions</th>
+                  <th className="px-5 py-3 text-left font-medium">Invoice #</th>
+                  <th className="px-5 py-3 text-left font-medium">Customer</th>
+                  <th className="px-5 py-3 text-left font-medium">Due Date</th>
+                  <th className="px-5 py-3 text-right font-medium">Total</th>
+                  <th className="px-5 py-3 text-right font-medium">Balance</th>
+                  <th className="px-5 py-3 text-left font-medium">Status</th>
+                  <th className="px-5 py-3 text-right font-medium">Actions</th>
                 </tr>
               </thead>
-
-              <tbody className="bg-white divide-y divide-slate-200">
-                {filteredInvoices.map(invoice => (
-                  <tr key={invoice._id} className="hover:bg-slate-50">
-                    <td onClick={() => navigate(`/invoices/${invoice._id}`)} className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900 cursor-pointer">{invoice.invoiceNumber}</td>
-                    <td onClick={() => navigate(`/invoices/${invoice._id}`)} className="px-6 py-4 whitespace-nowrap text-sm text-slate-600 cursor-pointer">{invoice.billTo.clientName}</td>
-                    <td onClick={() => navigate(`/invoices/${invoice._id}`)} className="px-6 py-4 whitespace-nowrap text-sm text-slate-600 cursor-pointer">${invoice.total.toFixed(2)}</td>
-                    <td onClick={() => navigate(`/invoices/${invoice._id}`)} className="px-6 py-4 whitespace-nowrap text-sm text-slate-600 cursor-pointer">{moment(invoice.dueDate).format('MMM D, YYYY')}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                        invoice.status === 'Paid' ? 'bg-emerald-100 text-emerald-800' : 
-                        invoice.status === 'Pending' ? 'bg-amber-100 text-amber-800' :
-                        'bg-red-100 text-red-800'
-                      }`}>
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+                {invoices.map((invoice) => (
+                  <tr
+                    key={invoice._id}
+                    className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+                  >
+                    <td
+                      onClick={() => navigate(`/invoices/${invoice._id}`)}
+                      className="px-5 py-3.5 font-semibold text-[#3157D5] dark:text-[#8CA0FF] cursor-pointer whitespace-nowrap"
+                    >
+                      {invoice.invoiceNumber}
+                    </td>
+                    <td
+                      onClick={() => navigate(`/invoices/${invoice._id}`)}
+                      className="px-5 py-3.5 cursor-pointer"
+                    >
+                      <p className="font-medium text-slate-900 dark:text-white">
+                        {invoice.billTo?.clientName}
+                      </p>
+                      {invoice.billTo?.email && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {invoice.billTo.email}
+                        </p>
+                      )}
+                    </td>
+                    <td className="px-5 py-3.5 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                      {formatShortDate(invoice.dueDate)}
+                    </td>
+                    <td className="px-5 py-3.5 text-right font-medium text-slate-900 dark:text-white whitespace-nowrap">
+                      {formatCurrency(invoice.total, invoice.currency)}
+                    </td>
+                    <td className="px-5 py-3.5 text-right text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                      {formatCurrency(invoice.balanceDue ?? invoice.total, invoice.currency)}
+                    </td>
+                    <td className="px-5 py-3.5 whitespace-nowrap">
+                      <span
+                        className={`inline-flex px-2 py-0.5 rounded-md text-xs font-medium border ${getStatusBadgeClass(
+                          invoice.status
+                        )}`}
+                      >
                         {invoice.status}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                        <Button 
-                          size="small" 
-                          variant="secondary" 
-                          onClick={() => handleStatusChange(invoice)}
-                          isLoading={statusChangeLoading === invoice._id}
-                        >
-                          {invoice.status === 'Paid' ? 'Mark Unpaid' : 'Mark Paid'}
-                        </Button>
-                        <Button size="small" variant="ghost" onClick={() => navigate(`/invoices/${invoice._id}`)}><Edit className="w-4 h-4" /></Button>
-                        <Button size="small" variant="ghost" onClick={() => handleDelete(invoice._id)}><Trash2 className="w-4 h-4 text-red-500" /></Button>
-                        {invoice.status !== 'Paid' && (
-                          <Button size="small" variant="ghost" onClick={() => handleOpenReminderModal(invoice._id)} title="Generate Reminder"><Mail className="w-4 h-4 text-blue-500" /></Button>
+                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        {invoice.status !== "Paid" && invoice.status !== "Cancelled" && (
+                          <button
+                            type="button"
+                            onClick={() => setPaymentInvoice(invoice)}
+                            title="Record Payment"
+                            className="p-1.5 rounded-lg text-[#16A34A] hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
+                          >
+                            <CreditCard className="w-4 h-4" />
+                          </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => setSendInvoice(invoice)}
+                          title="Send by Email"
+                          className="p-1.5 rounded-lg text-[#3157D5] hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer"
+                        >
+                          <Send className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadPdf(invoice)}
+                          title="Download PDF"
+                          className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                        >
+                          <Download className="w-4 h-4" />
+                        </button>
+                        {invoice.status !== "Paid" && invoice.status !== "Cancelled" && (
+                          <button
+                            type="button"
+                            onClick={() => setReminderInvoiceId(invoice._id)}
+                            title="AI Reminder"
+                            className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 cursor-pointer"
+                          >
+                            <Mail className="w-4 h-4" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDuplicate(invoice._id)}
+                          title="Duplicate"
+                          className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                        >
+                          <Copy className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/invoices/${invoice._id}`)}
+                          title="View / Edit"
+                          className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(invoice)}
+                          title="Delete"
+                          className="p-1.5 rounded-lg text-[#DC2626] hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
-              
             </table>
+          </div>
+        )}
+
+        {pagination.pages > 1 && (
+          <div className="px-5 py-3 border-t border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+            <span>
+              Page {pagination.page} of {pagination.pages} ({pagination.total} invoices)
+            </span>
+            <div className="flex gap-2">
+              <Button
+                size="small"
+                variant="secondary"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Previous
+              </Button>
+              <Button
+                size="small"
+                variant="secondary"
+                disabled={page >= pagination.pages}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Next
+              </Button>
+            </div>
           </div>
         )}
       </div>

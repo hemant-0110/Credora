@@ -1,27 +1,42 @@
-import React from 'react'
-import { Quote } from 'lucide-react'
-import { TESTIMONIALS } from '../../utils/data'
+import React from "react";
+import { Quote } from "lucide-react";
+import { TESTIMONIALS } from "../../utils/data";
 
 const Testimonials = () => {
   return (
-    <section id="testimonials" className="py-20 lg:py-28 bg-white">
+    <section id="testimonials" className="py-20 bg-white dark:bg-slate-900 border-t border-[#E2E8F0] dark:border-slate-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-16">
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-gray-900 mb-4">What Our Customers Say</h2>
-          <p className="text-xl text-gray-600 max-w-3xl mx-auto">We are trusted by thousands of small businesses.</p>
+        <div className="text-center max-w-2xl mx-auto mb-12">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#3157D5] dark:text-[#6478F2]">
+            Customer Stories (Sample Content)
+          </p>
+          <h2 className="text-3xl font-bold text-slate-900 dark:text-white mt-2">
+            Designed for modern service businesses
+          </h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
+            Note: The reviews below are illustrative sample personas for demonstration purposes.
+          </p>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {TESTIMONIALS.map((testimonial, index) => (
-            <div key={index} className="bg-gray-50 rounded-2xl p-8 shadow-sm hover:shadow-lg transition-all duration-300 relative">
-              <div className="absolute -top-4 left-8 w-8 h-8 bg-gradient-to-br from-blue-950 to-blue-900 rounded-full flex items-center justify-center text-white">
-                <Quote className="w-5 h-5" />
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {TESTIMONIALS.map((t, index) => (
+            <div
+              key={index}
+              className="bg-[#F8FAFC] dark:bg-slate-800/60 rounded-xl p-6 border border-[#E2E8F0] dark:border-slate-800 flex flex-col justify-between"
+            >
+              <div>
+                <Quote className="w-5 h-5 text-[#3157D5] dark:text-[#6478F2] mb-4" />
+                <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed mb-6">
+                  "{t.quote}"
+                </p>
               </div>
-              <p className="text-gray-700 mb-6 leading-relaxed italic text-lg">"{testimonial.quote}"</p>
-              <div className="flex items-center space-x-4">
-                <img src={testimonial.avatar} alt={testimonial.author} className="w-12 h-12 rounded-full object-cover border-2 border-gray-100" />
-                <div className="flex-1">
-                  <p className="font-semibold text-gray-900">{testimonial.author}</p>
-                  <p className="text-gray-500 text-sm">{testimonial.title}</p>
+              <div className="flex items-center gap-3 pt-4 border-t border-[#E2E8F0] dark:border-slate-700">
+                <div className="w-9 h-9 rounded-lg bg-[#3157D5] text-white text-xs font-semibold flex items-center justify-center flex-shrink-0">
+                  {t.initials}
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">{t.author}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{t.title}</p>
                 </div>
               </div>
             </div>
@@ -29,7 +44,7 @@ const Testimonials = () => {
         </div>
       </div>
     </section>
-  )
-}
+  );
+};
 
-export default Testimonials
+export default Testimonials;

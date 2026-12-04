@@ -1,72 +1,131 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import axiosInstance from '../../utils/axiosInstance';
-import { API_PATHS } from '../../utils/apiPaths';
-import { Loader2, Edit, Printer, AlertCircle, Mail } from 'lucide-react';
-import toast from 'react-hot-toast';
-import CreateInvoice from './CreateInvoice';
-import Button from '../../components/ui/Button';
-import ReminderModal from '../../components/invoices/ReminderModal';
+import React, { useState, useEffect, useCallback } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import {
+  AlertCircle,
+  CheckCircle,
+  Copy,
+  CreditCard,
+  Download,
+  Edit,
+  Loader2,
+  Mail,
+  Printer,
+  RotateCcw,
+  Send,
+} from "lucide-react";
+import toast from "react-hot-toast";
+import axiosInstance from "../../utils/axiosInstance";
+import { API_PATHS } from "../../utils/apiPaths";
+import {
+  formatCurrency,
+  formatShortDate,
+  getStatusBadgeClass,
+} from "../../utils/helper";
+import CreateInvoice from "./CreateInvoice";
+import Button from "../../components/ui/Button";
+import CredoraLogo from "../../components/ui/CredoraLogo";
+import ReminderModal from "../../components/invoices/ReminderModal";
+import SendInvoiceModal from "../../components/invoices/SendInvoiceModal";
+import RecordPaymentModal from "../../components/payments/RecordPaymentModal";
 
 const InvoiceDetail = () => {
-
   const { id } = useParams();
   const navigate = useNavigate();
+
   const [invoice, setInvoice] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
-  const [isReminderModalOpen, setIsReminderModalOpen] = useState(false);
-  const invoiceRef = useRef();
+  const [isReminderOpen, setIsReminderOpen] = useState(false);
+  const [isSendOpen, setIsSendOpen] = useState(false);
+  const [isPaymentOpen, setIsPaymentOpen] = useState(false);
 
-  useEffect(() => {
-    const fetchInvoice = async () => {
-      try {
-        const response = await axiosInstance.get(API_PATHS.INVOICE.GET_INVOICE_BY_ID(id));
-        setInvoice(response.data);
-      } catch (error) {
-        toast.error('Failed to fetch invoice.');
-        console.error(error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchInvoice();
+  const fetchInvoice = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await axiosInstance.get(API_PATHS.INVOICE.GET_INVOICE_BY_ID(id));
+      setInvoice(res.data);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to load invoice.");
+    } finally {
+      setLoading(false);
+    }
   }, [id]);
 
+  useEffect(() => {
+    fetchInvoice();
+  }, [fetchInvoice]);
+
   const handleUpdate = async (formData) => {
+    const res = await axiosInstance.put(API_PATHS.INVOICE.UPDATE_INVOICE(id), formData);
+    toast.success("Invoice updated successfully!");
+    setIsEditing(false);
+    await fetchInvoice();
+    return res.data;
+  };
+
+  const handleQuickStatus = async (status) => {
     try {
-      const response = await axiosInstance.put(API_PATHS.INVOICE.UPDATE_INVOICE(id), formData);
-      toast.success('Invoice updated successfully!');
-      setIsEditing(false);
-      setInvoice(response.data);
-    } catch (error) {
-      toast.error('Failed to update invoice.');
-      console.error(error);
+      await axiosInstance.put(API_PATHS.INVOICE.UPDATE_INVOICE(id), { status });
+      toast.success(`Invoice marked as ${status}.`);
+      fetchInvoice();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to update status.");
     }
   };
 
-  const handlePrint = () => {
-    window.print();
+  const handleDuplicate = async () => {
+    try {
+      const res = await axiosInstance.post(API_PATHS.INVOICE.DUPLICATE(id));
+      toast.success(`Duplicated as ${res.data.invoiceNumber}`);
+      navigate(`/invoices/${res.data._id}`);
+    } catch {
+      toast.error("Failed to duplicate invoice.");
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    try {
+      const res = await axiosInstance.get(API_PATHS.INVOICE.PDF(id), {
+        responseType: "blob",
+      });
+      const url = window.URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${invoice.invoiceNumber}.pdf`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      toast.error("Failed to generate PDF.");
+    }
+  };
+
+  const handleRefundPayment = async (paymentId) => {
+    try {
+      await axiosInstance.post(API_PATHS.PAYMENTS.REFUND(paymentId), {});
+      toast.success("Payment refunded and balance updated.");
+      fetchInvoice();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to refund payment.");
+    }
   };
 
   if (loading) {
     return (
       <div className="flex justify-center items-center h-96">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+        <Loader2 className="w-8 h-8 animate-spin text-[#3157D5]" />
       </div>
     );
   }
 
   if (!invoice) {
     return (
-      <div className="flex flex-col items-center justify-center py-12 text-center bg-slate-50 rounded-lg">
-        <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mb-4">
-          <AlertCircle className="w-8 h-8 text-red-600" />
-        </div>
-        <h3 className="text-lg font-medium text-slate-900 mb-2">Invoice Not Found</h3>
-        <p className="text-slate-500 mb-6 max-w-md">The invoice you are looking for does not exist or could not be loaded.</p>
-        <Button onClick={() => navigate('/invoices')}>Back to All Invoices</Button>
+      <div className="bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-10 text-center max-w-lg mx-auto mt-10">
+        <AlertCircle className="w-10 h-10 text-[#DC2626] mx-auto mb-3" />
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Invoice Not Found</h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-5">
+          This invoice does not exist or belongs to another account.
+        </p>
+        <Button onClick={() => navigate("/invoices")}>Back to Invoices</Button>
       </div>
     );
   }
@@ -75,156 +134,291 @@ const InvoiceDetail = () => {
     return <CreateInvoice existingInvoice={invoice} onSave={handleUpdate} />;
   }
 
+  const canPay = !["Paid", "Cancelled"].includes(invoice.status) && (invoice.balanceDue ?? invoice.total) > 0;
+
   return (
-    <>
-      <ReminderModal isOpen={isReminderModalOpen} onClose={() => setIsReminderModalOpen(false)} invoiceId={id} />
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 print:hidden">
-        <h1 className="text-2xl font-semibold text-slate-900 mb-4 sm:mb-0">
-          Invoice <span className="font-mono text-slate-500">{invoice.invoiceNumber}</span>
-        </h1>
-        <div className="flex items-center gap-2">
-          {invoice.status !== 'Paid' && (
-            <Button variant="secondary" onClick={() => setIsReminderModalOpen(true)} icon={Mail}>Generate Reminder</Button>
+    <div className="space-y-6">
+      <ReminderModal
+        isOpen={isReminderOpen}
+        onClose={() => setIsReminderOpen(false)}
+        invoiceId={id}
+      />
+      <SendInvoiceModal
+        isOpen={isSendOpen}
+        onClose={() => setIsSendOpen(false)}
+        invoice={invoice}
+        onSent={() => fetchInvoice()}
+      />
+      <RecordPaymentModal
+        isOpen={isPaymentOpen}
+        onClose={() => setIsPaymentOpen(false)}
+        invoice={invoice}
+        onRecorded={() => fetchInvoice()}
+      />
+
+      {/* Action Bar */}
+      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 print:hidden">
+        <div className="flex items-center gap-3 shrink-0">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white whitespace-nowrap">
+            Invoice <span className="font-mono text-[#3157D5] dark:text-[#8CA0FF]">{invoice.invoiceNumber}</span>
+          </h1>
+          <span
+            className={`inline-flex px-2.5 py-0.5 rounded-md text-xs font-medium border ${getStatusBadgeClass(
+              invoice.status
+            )}`}
+          >
+            {invoice.status}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {invoice.status === "Draft" && (
+            <Button variant="secondary" size="small" onClick={() => handleQuickStatus("Sent")} icon={CheckCircle}>
+              Mark Sent
+            </Button>
           )}
-          <Button variant="secondary" onClick={() => setIsEditing(true)} icon={Edit}>Edit</Button>
-          <Button variant="primary" onClick={handlePrint} icon={Printer}>Print or Download</Button>
+          {canPay && (
+            <Button size="small" onClick={() => setIsPaymentOpen(true)} icon={CreditCard}>
+              Record Payment
+            </Button>
+          )}
+          <Button variant="secondary" size="small" onClick={() => setIsSendOpen(true)} icon={Send}>
+            Send Email
+          </Button>
+          {canPay && (
+            <Button variant="secondary" size="small" onClick={() => setIsReminderOpen(true)} icon={Mail}>
+              AI Reminder
+            </Button>
+          )}
+          <Button variant="secondary" size="small" onClick={handleDuplicate} icon={Copy}>
+            Duplicate
+          </Button>
+          <Button variant="secondary" size="small" onClick={() => setIsEditing(true)} icon={Edit}>
+            Edit
+          </Button>
+          <Button variant="secondary" size="small" onClick={handleDownloadPdf} icon={Download}>
+            Download PDF
+          </Button>
+          <Button variant="ghost" size="small" onClick={() => window.print()} icon={Printer}>
+            Print
+          </Button>
         </div>
       </div>
 
+      {/* Invoice Document Preview */}
       <div id="invoice-content-wrapper">
-        <div 
-          ref={invoiceRef} 
-          id="invoice-preview" 
-          className="bg-white p-6 sm:p-8 md:p-12 rounded-lg shadow-md border border-slate-200"
-        >
-          <div className="flex flex-col sm:flex-row justify-between items-start pb-8 border-b border-slate-200">
+        <div className="bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-6 sm:p-10 shadow-xs">
+          <div className="flex flex-col sm:flex-row justify-between items-start gap-4 pb-8 border-b border-[#E2E8F0] dark:border-slate-800">
             <div>
-              <h2 className="text-3xl font-bold text-slate-900">INVOICE</h2>
-              <p className="text-sm text-slate-500 mt-2"># {invoice.invoiceNumber}</p>
+              <CredoraLogo size="md" />
+              <h2 className="text-2xl font-bold text-slate-900 dark:text-white mt-4">INVOICE</h2>
+              <p className="text-sm text-slate-500 font-mono">#{invoice.invoiceNumber}</p>
             </div>
-            <div className="text-left sm:text-right mt-4 sm:mt-0">
-              <p className="text-sm text-slate-500">Status</p>
-              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                invoice.status === 'Paid' ? 'bg-emerald-100 text-emerald-800' : 
-                invoice.status === 'Pending' ? 'bg-amber-100 text-amber-800' : 
-                'bg-red-100 text-red-800'
-              }`}>
-                {invoice.status}
-              </span>
+            <div className="sm:text-right space-y-1 text-sm">
+              <p className="text-slate-500 dark:text-slate-400">
+                Invoice Date:{" "}
+                <span className="font-medium text-slate-900 dark:text-white">
+                  {formatShortDate(invoice.invoiceDate)}
+                </span>
+              </p>
+              <p className="text-slate-500 dark:text-slate-400">
+                Due Date:{" "}
+                <span className="font-medium text-slate-900 dark:text-white">
+                  {formatShortDate(invoice.dueDate)}
+                </span>
+              </p>
+              <p className="text-slate-500 dark:text-slate-400">
+                Terms:{" "}
+                <span className="font-medium text-slate-900 dark:text-white">
+                  {invoice.paymentTerms}
+                </span>
+              </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 my-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 my-8 text-sm">
             <div>
-              <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3">Bill From</h3>
-              <p className="font-semibold text-slate-800">{invoice.billFrom.businessName}</p>
-              <p className="text-slate-600">{invoice.billFrom.address}</p>
-              <p className="text-slate-600">{invoice.billFrom.email}</p>
-              <p className="text-slate-600">{invoice.billFrom.phone}</p>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                Bill From
+              </h3>
+              <p className="font-semibold text-slate-900 dark:text-white">
+                {invoice.billFrom?.businessName || "—"}
+              </p>
+              {invoice.billFrom?.address && (
+                <p className="text-slate-600 dark:text-slate-400 whitespace-pre-line">
+                  {invoice.billFrom.address}
+                </p>
+              )}
+              {invoice.billFrom?.email && (
+                <p className="text-slate-600 dark:text-slate-400">{invoice.billFrom.email}</p>
+              )}
+              {invoice.billFrom?.phone && (
+                <p className="text-slate-600 dark:text-slate-400">{invoice.billFrom.phone}</p>
+              )}
             </div>
             <div className="sm:text-right">
-              <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3">Bill To</h3>
-              <p className="font-semibold text-slate-800">{invoice.billTo.clientName}</p>
-              <p className="text-slate-600">{invoice.billTo.address}</p>
-              <p className="text-slate-600">{invoice.billTo.email}</p>
-              <p className="text-slate-600">{invoice.billTo.phone}</p>
-            </div>
-          </div>
-          
-           <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 my-8">
-            <div>
-                <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3">Invoice Date</h3>
-                <p className="font-medium text-slate-800">{new Date(invoice.invoiceDate).toLocaleDateString()}</p>
-            </div>
-            <div>
-                <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3">Due Date</h3>
-                <p className="font-medium text-slate-800">{new Date(invoice.dueDate).toLocaleDateString()}</p>
-            </div>
-            <div>
-                <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3">Payment Terms</h3>
-                <p className="font-medium text-slate-800">{invoice.paymentTerms}</p>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                Bill To
+              </h3>
+              <p className="font-semibold text-slate-900 dark:text-white">
+                {invoice.billTo?.clientName}
+              </p>
+              {invoice.billTo?.businessName && (
+                <p className="text-slate-600 dark:text-slate-400">{invoice.billTo.businessName}</p>
+              )}
+              {invoice.billTo?.address && (
+                <p className="text-slate-600 dark:text-slate-400 whitespace-pre-line">
+                  {invoice.billTo.address}
+                </p>
+              )}
+              {invoice.billTo?.email && (
+                <p className="text-slate-600 dark:text-slate-400">{invoice.billTo.email}</p>
+              )}
+              {invoice.billTo?.phone && (
+                <p className="text-slate-600 dark:text-slate-400">{invoice.billTo.phone}</p>
+              )}
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-            <table className="w-full divide-y divide-slate-200">
-              <thead className="bg-slate-50">
+          <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-lg overflow-hidden">
+            <table className="w-full text-sm">
+              <thead className="bg-[#F8FAFC] dark:bg-slate-800/50 text-xs text-slate-500 uppercase">
                 <tr>
-                  <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Item</th>
-                  <th className="px-4 sm:px-6 py-3 text-center text-xs font-medium text-slate-500 uppercase tracking-wider">Qty</th>
-                  <th className="px-4 sm:px-6 py-3 text-right text-xs font-medium text-slate-500 uppercase tracking-wider">Price</th>
-                  <th className="px-4 sm:px-6 py-3 text-right text-xs font-medium text-slate-500 uppercase tracking-wider">Total</th>
+                  <th className="px-4 py-3 text-left font-medium">Item</th>
+                  <th className="px-4 py-3 text-right font-medium">Qty</th>
+                  <th className="px-4 py-3 text-right font-medium">Price</th>
+                  <th className="px-4 py-3 text-right font-medium">Tax %</th>
+                  <th className="px-4 py-3 text-right font-medium">Total</th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-slate-200">
-                {invoice.items.map((item, index) => (
-                  <tr key={index}>
-                    <td className="px-4 sm:px-6 py-4 text-sm font-medium text-slate-900">{item.name}</td>
-                    <td className="px-4 sm:px-6 py-4 text-center text-sm font-medium text-slate-600">{item.quantity}</td>
-                    <td className="px-4 sm:px-6 py-4 text-right text-sm font-medium text-slate-600">${item.unitPrice.toFixed(2)}</td>
-                    <td className="px-4 sm:px-6 py-4 text-right text-sm font-medium text-slate-900">${item.total.toFixed(2)}</td>
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+                {(invoice.items || []).map((item, idx) => (
+                  <tr key={idx}>
+                    <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">
+                      {item.name}
+                    </td>
+                    <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-300">
+                      {item.quantity}
+                    </td>
+                    <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-300">
+                      {formatCurrency(item.unitPrice, invoice.currency)}
+                    </td>
+                    <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-300">
+                      {Number(item.taxPercent || 0)}%
+                    </td>
+                    <td className="px-4 py-3 text-right font-semibold text-slate-900 dark:text-white">
+                      {formatCurrency(item.total, invoice.currency)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
 
-           <div className="flex justify-end mt-8">
-            <div className="w-full max-w-sm space-y-3">
-              <div className="flex justify-between text-sm text-slate-600">
+          <div className="flex justify-end mt-6">
+            <div className="w-full max-w-xs space-y-2 text-sm">
+              <div className="flex justify-between text-slate-600 dark:text-slate-400">
                 <span>Subtotal</span>
-                <span>${invoice.subtotal.toFixed(2)}</span>
+                <span>{formatCurrency(invoice.subtotal, invoice.currency)}</span>
               </div>
-              <div className="flex justify-between text-sm text-slate-600">
+              {Number(invoice.discountAmount || 0) > 0 && (
+                <div className="flex justify-between text-[#16A34A]">
+                  <span>Discount</span>
+                  <span>-{formatCurrency(invoice.discountAmount, invoice.currency)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-slate-600 dark:text-slate-400">
                 <span>Tax</span>
-                <span>${invoice.taxTotal.toFixed(2)}</span>
+                <span>{formatCurrency(invoice.taxTotal, invoice.currency)}</span>
               </div>
-              <div className="flex justify-between font-semibold text-lg text-slate-900 border-t border-slate-200 pt-3 mt-3">
+              <div className="flex justify-between font-bold text-base text-slate-900 dark:text-white border-t border-[#E2E8F0] dark:border-slate-800 pt-2">
                 <span>Total</span>
-                <span>${invoice.total.toFixed(2)}</span>
+                <span>{formatCurrency(invoice.total, invoice.currency)}</span>
+              </div>
+              <div className="flex justify-between text-[#16A34A]">
+                <span>Amount Paid</span>
+                <span>{formatCurrency(invoice.amountPaid || 0, invoice.currency)}</span>
+              </div>
+              <div className="flex justify-between font-bold text-[#3157D5] dark:text-[#8CA0FF]">
+                <span>Balance Due</span>
+                <span>{formatCurrency(invoice.balanceDue ?? invoice.total, invoice.currency)}</span>
               </div>
             </div>
           </div>
 
           {invoice.notes && (
-            <div className="mt-8 pt-8 border-t border-slate-200">
-              <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3">Notes</h3>
-              <p className="text-sm text-slate-600">{invoice.notes}</p>
+            <div className="mt-8 pt-6 border-t border-[#E2E8F0] dark:border-slate-800 text-sm">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                Notes
+              </h3>
+              <p className="text-slate-600 dark:text-slate-400 whitespace-pre-line">{invoice.notes}</p>
             </div>
           )}
         </div>
       </div>
 
-       <style>
-        {`
-          @page {
-            padding: 10px;
-          }
-          @media print {
-            body * {
-              visibility: hidden;
-            }
-            #invoice-content-wrapper, #invoice-content-wrapper * {
-              visibility: visible;
-            }
-            #invoice-content-wrapper {
-              position: absolute;
-              left: 0;
-              top: 0;
-              right: 0;
-              width: 100%;
-            }
-            #invoice-preview {
-              box-shadow: none;
-              border: none;
-              border-radius: 0;
-              padding: 0;
-            }
-          }
-        `}
-      </style>
-    </>
-  )
-}
+      {/* Linked Payments History */}
+      <div className="bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-5 print:hidden">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+            Payment History ({invoice.payments?.length || 0})
+          </h3>
+          {canPay && (
+            <Button size="small" variant="secondary" onClick={() => setIsPaymentOpen(true)} icon={CreditCard}>
+              Add Payment
+            </Button>
+          )}
+        </div>
+        {!invoice.payments || invoice.payments.length === 0 ? (
+          <p className="text-xs text-slate-500 py-4 text-center">
+            No payments have been recorded for this invoice yet.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-xs text-slate-500 uppercase bg-[#F8FAFC] dark:bg-slate-800/50">
+                <tr>
+                  <th className="px-4 py-2.5 text-left">Date</th>
+                  <th className="px-4 py-2.5 text-left">Type</th>
+                  <th className="px-4 py-2.5 text-left">Method</th>
+                  <th className="px-4 py-2.5 text-left">Reference</th>
+                  <th className="px-4 py-2.5 text-right">Amount</th>
+                  <th className="px-4 py-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+                {invoice.payments.map((p) => (
+                  <tr key={p._id}>
+                    <td className="px-4 py-2.5 text-xs">{formatShortDate(p.paymentDate)}</td>
+                    <td className="px-4 py-2.5 text-xs capitalize">
+                      {p.type} {p.status === "refunded" ? "(Refunded)" : ""}
+                    </td>
+                    <td className="px-4 py-2.5 text-xs">{p.paymentMethod}</td>
+                    <td className="px-4 py-2.5 text-xs text-slate-500">{p.reference || "—"}</td>
+                    <td className="px-4 py-2.5 text-right font-medium">
+                      {p.type === "refund" ? "-" : ""}
+                      {formatCurrency(p.amount, p.currency)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      {p.type === "payment" && p.status === "completed" && (
+                        <button
+                          type="button"
+                          onClick={() => handleRefundPayment(p._id)}
+                          className="inline-flex items-center gap-1 text-xs text-[#DC2626] hover:underline cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" /> Refund
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
 
-export default InvoiceDetail
+export default InvoiceDetail;

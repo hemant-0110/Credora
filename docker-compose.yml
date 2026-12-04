@@ -8,12 +8,14 @@ services:
     volumes:
       - ./backend:/app
       - /app/node_modules
-    restart: always
+    restart: unless-stopped
 
   frontend:
     build: ./frontend/invoice-generator
     ports:
       - "5173:5173"
+    env_file:
+      - ./frontend/invoice-generator/.env
     depends_on:
       - backend
     volumes:

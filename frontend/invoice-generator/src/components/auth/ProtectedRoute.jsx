@@ -1,14 +1,17 @@
 import { Navigate, Outlet } from "react-router-dom";
+import { Loader2 } from "lucide-react";
 import DashboardLayout from "../layout/DashboardLayout";
 import { useAuth } from "../../context/AuthContext";
 
 const ProtectedRoute = ({ children }) => {
-  // will integrate these values later
   const { isAuthenticated, loading } = useAuth();
 
   if (loading) {
-    // You can render a loading spinner here
-    return <div>Loading...</div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] dark:bg-[#0B1120]">
+        <Loader2 className="w-7 h-7 animate-spin text-[#3157D5]" />
+      </div>
+    );
   }
 
   if (!isAuthenticated) {

@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Login from "../pages/Auth/Login.jsx";
 import * as Auth from "../context/AuthContext";
+import { ThemeProvider } from "../context/ThemeContext";
 
 jest.mock("../context/AuthContext", () => ({
   useAuth: jest.fn(),
@@ -16,21 +17,14 @@ test("Login has email, password and submit button", () => {
   });
 
   render(
-    <MemoryRouter>
-      <Login />
-    </MemoryRouter>
+    <ThemeProvider>
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>
+    </ThemeProvider>
   );
 
-  const email =
-    screen.queryByLabelText(/email/i) ||
-    screen.queryByPlaceholderText(/email/i);
-  const password =
-    screen.queryByLabelText(/password/i) ||
-    screen.queryByPlaceholderText(/password/i);
-  const submit =
-    screen.queryByRole("button", { name: /log in|login|sign in/i });
-
-  expect(email).toBeInTheDocument();
-  expect(password).toBeInTheDocument();
-  expect(submit).toBeInTheDocument();
+  expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
+  expect(screen.getByLabelText(/^password$/i)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /sign in/i })).toBeInTheDocument();
 });

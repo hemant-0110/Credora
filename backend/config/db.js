@@ -1,13 +1,29 @@
 const mongoose = require("mongoose");
+const { getEnv } = require("./env");
 
-const connectDB = async () => {
-  try {
-    await mongoose.connect(process.env.MONGO_URI, {});
-    console.log("MongoDB connected");
-  } catch (err) {
-    console.error("Error connecting to MongoDB", err);
-    process.exit(1);
+const connectDB = async (uriOverride) => {
+  const { mongoUri } = getEnv();
+  const uri = uriOverride || mongoUri;
+
+  if (!uri) {
+    throw new Error("Database connection string (MONGODB_URI) is missing.");
+  }
+
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
+
+  await mongoose.connect(uri);
+  return mongoose.connection;
+};
+
+const disconnectDB = async () => {
+  if (mongoose.connection.readyState !== 0) {
+    await mongoose.disconnect();
   }
 };
 
-module.exports = connectDB;
+module.exports = {
+  connectDB,
+  disconnectDB,
+};

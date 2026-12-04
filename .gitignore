@@ -12,15 +12,19 @@ pnpm-debug.log*
 #  Environment Files
 # ==========================
 .env
+**/.env
 .env.local
 .env.*.local
 backend/.env
 frontend/.env
+frontend/invoice-generator/.env
+backend/uploads/
 *.env.backup
 *.env.temp
 
 # Example env file (safe to keep)
 !.env.example
+!**/.env.example
 
 # ==========================
 # Build Artifacts

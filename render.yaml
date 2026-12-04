@@ -1,0 +1,50 @@
+services:
+  - type: web
+    name: credora-backend
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 8000
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_PEPPER
+        generateValue: true
+      - key: CLIENT_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: AI_PROVIDER
+        value: groq
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: GROQ_VISION_MODEL
+        value: qwen/qwen3.8-27b
+      - key: AI_DAILY_LIMIT
+        value: 200
+      - key: AI_RPM_LIMIT
+        value: 12
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        value: Credora <onboarding@resend.dev>
+      - key: EMAIL_DAILY_LIMIT
+        value: 80
+      - key: EMAIL_HOURLY_LIMIT
+        value: 25
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false

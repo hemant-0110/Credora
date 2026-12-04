@@ -1,4 +1,3 @@
-// models/User.js
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 
@@ -7,12 +6,16 @@ const userSchema = new mongoose.Schema(
     name: {
       type: String,
       required: true,
+      trim: true,
+      minlength: 2,
+      maxlength: 80,
     },
     email: {
       type: String,
       required: true,
       unique: true,
       lowercase: true,
+      trim: true,
     },
     password: {
       type: String,
@@ -20,24 +23,44 @@ const userSchema = new mongoose.Schema(
       minlength: 6,
       select: false,
     },
-    businessName: { type: String, default: '' },
-    address: { type: String, default: '' },
-    phone: { type: String, default: '' },
+    isEmailVerified: {
+      type: Boolean,
+      default: false,
+    },
+    termsAcceptedAt: {
+      type: Date,
+      default: Date.now,
+    },
+    theme: {
+      type: String,
+      enum: ["light", "dark"],
+      default: "light",
+    },
+    notificationPreferences: {
+      invoiceCreated: { type: Boolean, default: true },
+      invoiceSent: { type: Boolean, default: true },
+      paymentRecorded: { type: Boolean, default: true },
+      invoiceOverdue: { type: Boolean, default: true },
+      expenseAdded: { type: Boolean, default: true },
+      aiExtraction: { type: Boolean, default: true },
+      emailNotifications: { type: Boolean, default: true },
+    },
+    businessName: { type: String, default: "", trim: true },
+    address: { type: String, default: "", trim: true },
+    phone: { type: String, default: "", trim: true },
   },
   { timestamps: true }
 );
 
-// Password hashing middleware
 userSchema.pre("save", async function (next) {
   if (!this.isModified("password")) return next();
-  const salt = await bcrypt.genSalt(10);
+  const salt = await bcrypt.genSalt(12);
   this.password = await bcrypt.hash(this.password, salt);
   next();
 });
 
-// Method to compare password
 userSchema.methods.matchPassword = async function (enteredPassword) {
-  return await bcrypt.compare(enteredPassword, this.password);
+  return bcrypt.compare(enteredPassword, this.password);
 };
 
 module.exports = mongoose.model("User", userSchema);

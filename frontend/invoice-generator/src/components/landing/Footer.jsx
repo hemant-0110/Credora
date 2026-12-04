@@ -1,97 +1,73 @@
-// src/components/landing/Footer.jsx
 import { Link, useNavigate } from "react-router-dom";
-import { Linkedin, FileText } from "lucide-react";
-import React from "react";
-
-const FooterLink = ({ href, to, children }) => {
-  const className = "block text-gray-400 hover:text-white transition-colors duration-200";
-  if (to) return <Link to={to} className={className}>{children}</Link>;
-
-  // For normal external links we still allow opening in new tab
-  return (
-    <a href={href} className={className} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  );
-};
-
-const SocialLink = ({ href, children }) => (
-  <a
-    href={href}
-    className="w-10 h-10 bg-blue-950 rounded-lg flex items-center justify-center hover:bg-gray-700 transition-colors duration-200"
-    target="_blank"
-    rel="noopener noreferrer"
-  >
-    {children}
-  </a>
-);
+import CredoraLogo from "../ui/CredoraLogo";
 
 const Footer = () => {
   const navigate = useNavigate();
 
-  // goToHash: if you're already on '/', scroll. Otherwise navigate to '/' then scroll.
   const goToHash = (hash) => {
     const id = (hash || "").replace(/^#/, "");
     if (!id) return;
-
-    // If already on landing page
     if (window.location.pathname === "/") {
-      // tiny timeout to ensure DOM ready (safe)
-      setTimeout(() => {
-        const el = document.getElementById(id);
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 80);
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
     } else {
-      // navigate to landing page, then scroll after a short delay
-      navigate("/", { replace: false });
+      navigate("/");
       setTimeout(() => {
         const el = document.getElementById(id);
         if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 220); // 220ms is usually enough — safe default
+      }, 200);
     }
   };
 
   return (
-    <footer className="bg-gray-900 text-white">
+    <footer className="bg-slate-950 text-slate-300 border-t border-slate-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {/* Brand Section */}
           <div>
-            <Link to="/" className="flex items-center space-x-3 mb-3">
-              <div className="w-10 h-10 bg-blue-950 rounded-md flex items-center justify-center">
-                <FileText className="w-5 h-5 text-white" />
-              </div>
-              <span className="text-lg font-bold">Finvoice AI</span>
+            <Link to="/" className="inline-block mb-3">
+              <CredoraLogo size="md" lightText />
             </Link>
-            <p className="text-gray-400 max-w-sm">
-              Smart, lightning-fast AI invoicing — built to simplify billing, boost productivity, and let you focus on what matters.
+            <p className="text-sm text-slate-400 max-w-sm leading-relaxed">
+              Your business finances, intelligently managed. Unified invoicing, payments,
+              expenses, reporting, and Credora Intelligence.
             </p>
           </div>
 
-          {/* Product Links (use buttons for in-page scroll so behavior is consistent) */}
           <div>
-            <h3 className="text-base font-semibold mb-3">Product</h3>
-            <ul className="space-y-2">
+            <h3 className="text-sm font-semibold text-white mb-3">Product</h3>
+            <ul className="space-y-2 text-sm">
               <li>
                 <button
+                  type="button"
                   onClick={() => goToHash("#features")}
-                  className="block text-gray-400 hover:text-white transition-colors duration-200"
+                  className="text-slate-400 hover:text-white transition-colors cursor-pointer"
                 >
                   Features
                 </button>
               </li>
               <li>
                 <button
-                  onClick={() => goToHash("#testimonials")}
-                  className="block text-gray-400 hover:text-white transition-colors duration-200"
+                  type="button"
+                  onClick={() => goToHash("#how-it-works")}
+                  className="text-slate-400 hover:text-white transition-colors cursor-pointer"
                 >
-                  Testimonials
+                  How It Works
                 </button>
               </li>
               <li>
                 <button
+                  type="button"
+                  onClick={() => goToHash("#ai-showcase")}
+                  className="text-slate-400 hover:text-white transition-colors cursor-pointer"
+                >
+                  Credora Intelligence
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={() => goToHash("#faq")}
-                  className="block text-gray-400 hover:text-white transition-colors duration-200"
+                  className="text-slate-400 hover:text-white transition-colors cursor-pointer"
                 >
                   FAQ
                 </button>
@@ -99,34 +75,45 @@ const Footer = () => {
             </ul>
           </div>
 
-          {/* Company Section */}
           <div>
-            <h3 className="text-base font-semibold mb-3">Company</h3>
-            <ul className="space-y-2">
-              <li><FooterLink to="/about">About</FooterLink></li>
-              <li><FooterLink to="/contact">Contact</FooterLink></li>
+            <h3 className="text-sm font-semibold text-white mb-3">Company & Legal</h3>
+            <ul className="space-y-2 text-sm">
+              <li>
+                <Link to="/about" className="text-slate-400 hover:text-white transition-colors">
+                  About
+                </Link>
+              </li>
+              <li>
+                <Link to="/contact" className="text-slate-400 hover:text-white transition-colors">
+                  Contact
+                </Link>
+              </li>
+              <li>
+                <Link to="/privacy" className="text-slate-400 hover:text-white transition-colors">
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link to="/terms" className="text-slate-400 hover:text-white transition-colors">
+                  Terms of Service
+                </Link>
+              </li>
             </ul>
-
-            {/* Only LinkedIn Social (per your request) */}
-            <div className="mt-4 flex items-center space-x-3">
-              <SocialLink href="https://www.linkedin.com/in/harsimar-sahota">
-                <Linkedin className="w-4 h-4" />
-              </SocialLink>
-            </div>
           </div>
         </div>
 
-        {/* Bottom Section */}
-        <div className="border-t border-gray-800 py-6 mt-8">
-          <div className="flex flex-col md:flex-row justify-between items-center text-gray-400">
-            <p className="text-sm">
-              © 2025 Finvoice AI. Built by Harsimarpreet Singh Sahota.
-            </p>
-
-            <div className="flex items-center space-x-4 mt-3 md:mt-0">
-              <FooterLink to="/privacy">Privacy</FooterLink>
-              <FooterLink to="/terms">Terms</FooterLink>
-            </div>
+        <div className="border-t border-slate-800 pt-6 mt-10 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-slate-500">
+          <p>
+            © {new Date().getFullYear()} Credora. MIT Licensed (originally derived from Finvoice AI
+            by Harsimar Preet Singh Sahota).
+          </p>
+          <div className="flex items-center gap-4">
+            <Link to="/privacy" className="hover:text-slate-300">
+              Privacy
+            </Link>
+            <Link to="/terms" className="hover:text-slate-300">
+              Terms
+            </Link>
           </div>
         </div>
       </div>

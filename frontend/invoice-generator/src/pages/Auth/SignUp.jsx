@@ -1,23 +1,15 @@
 import React, { useState } from "react";
-import {
-  Eye,
-  EyeOff,
-  Loader2,
-  Mail,
-  Lock,
-  FileText,
-  ArrowRight,
-  User
-} from "lucide-react";
+import { Eye, EyeOff, Loader2, Mail, Lock, ArrowRight, User } from "lucide-react";
 import { API_PATHS } from "../../utils/apiPaths";
 import { useAuth } from "../../context/AuthContext";
 import axiosInstance from "../../utils/axiosInstance";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { validateEmail, validatePassword } from "../../utils/helper";
-
+import CredoraLogo from "../../components/ui/CredoraLogo";
+import ThemeToggle from "../../components/ui/ThemeToggle";
+import toast from "react-hot-toast";
 
 const SignUp = () => {
-
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -26,20 +18,20 @@ const SignUp = () => {
     email: "",
     password: "",
     confirmPassword: "",
+    termsAccepted: false,
   });
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const [fieldErrors, setFieldErrors] = useState({
     name: "",
     email: "",
     password: "",
     confirmPassword: "",
+    termsAccepted: "",
   });
-
   const [touched, setTouched] = useState({
     name: false,
     email: false,
@@ -47,11 +39,10 @@ const SignUp = () => {
     confirmPassword: false,
   });
 
-  // Validation functions
   const validateName = (name) => {
-    if (!name) return "Name is required";
-    if (name.length < 2) return "Name must be at least 2 characters";
-    if (name.length > 50) return "Name must be less than 50 characters";
+    if (!name.trim()) return "Full name is required";
+    if (name.trim().length < 2) return "Name must be at least 2 characters";
+    if (name.trim().length > 80) return "Name must be under 80 characters";
     return "";
   };
 
@@ -62,65 +53,62 @@ const SignUp = () => {
   };
 
   const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    const { name, value, type, checked } = e.target;
+    const nextVal = type === "checkbox" ? checked : value;
+    setFormData((prev) => ({ ...prev, [name]: nextVal }));
 
-    // Real-time validation
-    if (touched[name]) {
-      const newFieldErrors = { ...fieldErrors };
-      if (name === "name") {
-        newFieldErrors.name = validateName(value);
-      } else if (name === "email") {
-        newFieldErrors.email = validateEmail(value);
-      } else if (name === "password") {
-        newFieldErrors.password = validatePassword(value);
-        // Also revalidate confirm password if it's been touched
-        if (touched.confirmPassword) {
-          newFieldErrors.confirmPassword = validateConfirmPassword(
-            formData.confirmPassword,
-            value
-          );
+    if (name === "termsAccepted") {
+      setFieldErrors((prev) => ({
+        ...prev,
+        termsAccepted: checked ? "" : "You must accept the Terms of Service",
+      }));
+    } else if (touched[name]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        if (name === "name") next.name = validateName(value);
+        if (name === "email") next.email = validateEmail(value);
+        if (name === "password") {
+          next.password = validatePassword(value);
+          if (touched.confirmPassword) {
+            next.confirmPassword = validateConfirmPassword(formData.confirmPassword, value);
+          }
         }
-      } else if (name === "confirmPassword") {
-        newFieldErrors.confirmPassword = validateConfirmPassword(
-          value,
-          formData.password
-        );
-      }
-      setFieldErrors(newFieldErrors);
+        if (name === "confirmPassword") {
+          next.confirmPassword = validateConfirmPassword(value, formData.password);
+        }
+        return next;
+      });
     }
-
     if (error) setError("");
   };
 
   const handleBlur = (e) => {
     const { name } = e.target;
-    setTouched((prev) => ({
-      ...prev,
-      [name]: true,
-    }));
-
-    // Validate on blur
-    const newFieldErrors = { ...fieldErrors };
-    if (name === "name") {
-      newFieldErrors.name = validateName(formData.name);
-    } else if (name === "email") {
-      newFieldErrors.email = validateEmail(formData.email);
-    } else if (name === "password") {
-      newFieldErrors.password = validatePassword(formData.password);
-    } else if (name === "confirmPassword") {
-      newFieldErrors.confirmPassword = validateConfirmPassword(
-        formData.confirmPassword,
-        formData.password
-      );
-    }
-    setFieldErrors(newFieldErrors);
+    setTouched((prev) => ({ ...prev, [name]: true }));
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      if (name === "name") next.name = validateName(formData.name);
+      if (name === "email") next.email = validateEmail(formData.email);
+      if (name === "password") next.password = validatePassword(formData.password);
+      if (name === "confirmPassword") {
+        next.confirmPassword = validateConfirmPassword(
+          formData.confirmPassword,
+          formData.password
+        );
+      }
+      return next;
+    });
   };
 
-  const isFormValid = () => {
+  const isFormValid = () =>
+    !validateName(formData.name) &&
+    !validateEmail(formData.email) &&
+    !validatePassword(formData.password) &&
+    !validateConfirmPassword(formData.confirmPassword, formData.password) &&
+    formData.termsAccepted;
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
     const nameError = validateName(formData.name);
     const emailError = validateEmail(formData.email);
     const passwordError = validatePassword(formData.password);
@@ -128,299 +116,260 @@ const SignUp = () => {
       formData.confirmPassword,
       formData.password
     );
+    const termsError = formData.termsAccepted
+      ? ""
+      : "Please accept the Terms of Service and Privacy Policy.";
 
-    return (
-      !nameError &&
-      !emailError &&
-      !passwordError &&
-      !confirmPasswordError &&
-      formData.name &&
-      formData.email &&
-      formData.password &&
-      formData.confirmPassword
-    );
-  };
-
-  const handleSubmit = async () => {
-    // Validate all fields before submission
-    const nameError = validateName(formData.name);
-    const emailError = validateEmail(formData.email);
-    const passwordError = validatePassword(formData.password);
-    const confirmPasswordError = validateConfirmPassword(
-      formData.confirmPassword,
-      formData.password
-    );
-
-    if (nameError || emailError || passwordError || confirmPasswordError) {
+    if (nameError || emailError || passwordError || confirmPasswordError || termsError) {
       setFieldErrors({
         name: nameError,
         email: emailError,
         password: passwordError,
         confirmPassword: confirmPasswordError,
+        termsAccepted: termsError,
       });
-      setTouched({
-        name: true,
-        email: true,
-        password: true,
-        confirmPassword: true,
-      });
+      setTouched({ name: true, email: true, password: true, confirmPassword: true });
       return;
     }
 
     setIsLoading(true);
     setError("");
-    setSuccess("");
 
     try {
-      const response = await axiosInstance.post(
-        API_PATHS.AUTH.REGISTER,
-        {
-          name: formData.name,
-          email: formData.email,
-          password: formData.password,
-        }
-      );
+      const response = await axiosInstance.post(API_PATHS.AUTH.REGISTER, {
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        password: formData.password,
+        termsAccepted: formData.termsAccepted,
+      });
+
       const data = response.data;
-      const { token } = data;
-
-      if (response.status === 201) {
-        setSuccess("Account created successfully");
-        
-        // Reset form
-        setFormData({
-          name: "",
-          email: "",
-          password: "",
-          confirmPassword: "",
-        });
-
-        setTouched({
-          name: false,
-          email: false,
-          password: false,
-          confirmPassword: false,
-        });
-
-        // Login the user immediately after successful registration
-        login(data, token);
+      if (response.status === 201 && data.token) {
+        login(data, data.token);
+        toast.success(
+          data.emailVerificationSent
+            ? "Account created! Check your inbox to verify your email."
+            : "Welcome to Credora!"
+        );
         navigate("/dashboard");
       }
-      
     } catch (err) {
-      if (err.response && err.response.data && err.response.data.message) {
-        setError(err.response.data.message);
-      } else {
-        setError("Registration failed. Please try again.");
-      }
-      console.error("API error:", err.response || err);
+      setError(err.response?.data?.message || "Registration failed. Please try again.");
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-     <div className="min-h-screen bg-white flex items-center justify-center px-4 py-8">
-      <div className="w-full max-w-sm">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="w-12 h-12 bg-gradient-to-r from-blue-950 to-blue-900 rounded-xl mx-auto mb-6 flex items-center justify-center">
-            <FileText className="w-6 h-6 text-white" />
-          </div>
-          <h1 className="text-2xl font-semibold text-gray-900 mb-2">
-            Create Account
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0B1120] flex flex-col justify-center px-4 py-10">
+      <div className="fixed top-4 right-4">
+        <ThemeToggle />
+      </div>
+
+      <div className="w-full max-w-md mx-auto bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 rounded-2xl shadow-sm p-8">
+        <div className="text-center mb-6">
+          <Link to="/" className="inline-block mb-4">
+            <CredoraLogo size="md" />
+          </Link>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+            Create your Credora account
           </h1>
-          <p className="text-gray-600 text-sm">Join Invoice Generator today</p>
+          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+            Start managing invoices, expenses, and cash flow.
+          </p>
         </div>
 
-        {/* Form */}
-        <div className="space-y-4">
-          {/* Name */}
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="name" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
               Full Name
             </label>
             <div className="relative">
-              <User className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+              <User className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
               <input
+                id="name"
                 name="name"
                 type="text"
                 required
                 value={formData.name}
                 onChange={handleInputChange}
                 onBlur={handleBlur}
-                className={`w-full pl-12 pr-4 py-3 border rounded-lg focus:ring-2 focus:border-transparent outline-none transition-all ${
-                  fieldErrors.name && touched.name
-                    ? "border-red-300 focus:ring-red-500"
-                    : "border-gray-300 focus:ring-black"
-                }`}
                 placeholder="Enter your full name"
+                className={`w-full h-10 pl-10 pr-4 border rounded-lg bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
+                  fieldErrors.name && touched.name
+                    ? "border-red-400 focus:ring-red-400/30"
+                    : "border-[#E2E8F0] dark:border-slate-700 focus:ring-[#3157D5]/30 focus:border-[#3157D5]"
+                }`}
               />
             </div>
             {fieldErrors.name && touched.name && (
-              <p className="mt-1 text-sm text-red-600">{fieldErrors.name}</p>
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{fieldErrors.name}</p>
             )}
           </div>
 
-          {/* Email */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Email
+            <label htmlFor="email" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              Email Address
             </label>
             <div className="relative">
-              <Mail className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+              <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
               <input
+                id="email"
                 name="email"
                 type="email"
                 required
                 value={formData.email}
                 onChange={handleInputChange}
                 onBlur={handleBlur}
-                className={`w-full pl-12 pr-4 py-3 border rounded-lg focus:ring-2 focus:border-transparent outline-none transition-all ${
-                  fieldErrors.email && touched.email
-                    ? "border-red-300 focus:ring-red-500"
-                    : "border-gray-300 focus:ring-black"
-                }`}
                 placeholder="Enter your email"
+                className={`w-full h-10 pl-10 pr-4 border rounded-lg bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
+                  fieldErrors.email && touched.email
+                    ? "border-red-400 focus:ring-red-400/30"
+                    : "border-[#E2E8F0] dark:border-slate-700 focus:ring-[#3157D5]/30 focus:border-[#3157D5]"
+                }`}
               />
             </div>
             {fieldErrors.email && touched.email && (
-              <p className="mt-1 text-sm text-red-600">{fieldErrors.email}</p>
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{fieldErrors.email}</p>
             )}
           </div>
 
-          {/* Password */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="password" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
               Password
             </label>
             <div className="relative">
-              <Lock className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
               <input
+                id="password"
                 name="password"
                 type={showPassword ? "text" : "password"}
                 required
                 value={formData.password}
                 onChange={handleInputChange}
                 onBlur={handleBlur}
-                className={`w-full pl-12 pr-12 py-3 border rounded-lg focus:ring-2 focus:border-transparent outline-none transition-all ${
-                  fieldErrors.password && touched.password
-                    ? "border-red-300 focus:ring-red-500"
-                    : "border-gray-300 focus:ring-black"
-                }`}
                 placeholder="Create a password"
+                className={`w-full h-10 pl-10 pr-10 border rounded-lg bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
+                  fieldErrors.password && touched.password
+                    ? "border-red-400 focus:ring-red-400/30"
+                    : "border-[#E2E8F0] dark:border-slate-700 focus:ring-[#3157D5]/30 focus:border-[#3157D5]"
+                }`}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
               >
-                {showPassword ? (
-                  <EyeOff className="w-5 h-5" />
-                ) : (
-                  <Eye className="w-5 h-5" />
-                )}
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
             {fieldErrors.password && touched.password && (
-              <p className="mt-1 text-sm text-red-600">
-                {fieldErrors.password}
-              </p>
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{fieldErrors.password}</p>
             )}
           </div>
 
-          {/* Confirm Password */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
               Confirm Password
             </label>
             <div className="relative">
-              <Lock className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
               <input
+                id="confirmPassword"
                 name="confirmPassword"
                 type={showConfirmPassword ? "text" : "password"}
                 required
                 value={formData.confirmPassword}
                 onChange={handleInputChange}
                 onBlur={handleBlur}
-                className={`w-full pl-12 pr-12 py-3 border rounded-lg focus:ring-2 focus:border-transparent outline-none transition-all ${
-                  fieldErrors.confirmPassword && touched.confirmPassword
-                    ? "border-red-300 focus:ring-red-500"
-                    : "border-gray-300 focus:ring-black"
-                }`}
                 placeholder="Confirm your password"
+                className={`w-full h-10 pl-10 pr-10 border rounded-lg bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
+                  fieldErrors.confirmPassword && touched.confirmPassword
+                    ? "border-red-400 focus:ring-red-400/30"
+                    : "border-[#E2E8F0] dark:border-slate-700 focus:ring-[#3157D5]/30 focus:border-[#3157D5]"
+                }`}
               />
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
               >
-                {showConfirmPassword ? (
-                  <EyeOff className="w-5 h-5" />
-                ) : (
-                  <Eye className="w-5 h-5" />
-                )}
+                {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
             {fieldErrors.confirmPassword && touched.confirmPassword && (
-              <p className="mt-1 text-sm text-red-600">
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">
                 {fieldErrors.confirmPassword}
               </p>
             )}
           </div>
 
-          {/* Error/Success Messages */}
+          <div>
+            <label className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
+              <input
+                type="checkbox"
+                name="termsAccepted"
+                checked={formData.termsAccepted}
+                onChange={handleInputChange}
+                className="mt-0.5 rounded border-slate-300 text-[#3157D5] focus:ring-[#3157D5]"
+              />
+              <span>
+                I agree to the{" "}
+                <Link to="/terms" className="text-[#3157D5] dark:text-[#6478F2] hover:underline">
+                  Terms of Service
+                </Link>{" "}
+                and{" "}
+                <Link to="/privacy" className="text-[#3157D5] dark:text-[#6478F2] hover:underline">
+                  Privacy Policy
+                </Link>
+                .
+              </span>
+            </label>
+            {fieldErrors.termsAccepted && (
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                {fieldErrors.termsAccepted}
+              </p>
+            )}
+          </div>
+
           {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
-              <p className="text-red-600 text-sm">{error}</p>
+            <div className="p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 rounded-lg">
+              <p className="text-red-600 dark:text-red-300 text-xs font-medium">{error}</p>
             </div>
           )}
 
-          {success && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
-              <p className="text-green-600 text-sm">{success}</p>
-            </div>
-          )}
-
-          {/* Terms & Conditions */}
-              <p className="pt-2 text-sm text-gray-500">
-            By signing up, you agree to our Terms of Service and Privacy Policy.
-             </p>
-
-          {/* Sign Up Button */}
           <button
-            onClick={handleSubmit}
+            type="submit"
             disabled={isLoading || !isFormValid()}
-            className="w-full bg-gradient-to-r from-blue-950 to-blue-900 text-white py-3 px-4 rounded-lg font-medium hover:bg-gray-800 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors flex items-center justify-center group"
+            className="w-full h-10 bg-[#3157D5] hover:bg-[#2748B8] text-white rounded-lg text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 cursor-pointer"
           >
             {isLoading ? (
               <>
-                <Loader2 className="w-4 h-w mr-2 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" />
                 Creating account...
               </>
             ) : (
               <>
                 Create Account
-                <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
+                <ArrowRight className="w-4 h-4" />
               </>
             )}
           </button>
-        </div>
+        </form>
 
-        {/* Footer */}
-        <div className="mt-6 pt-4 border-t border-gray-200 text-center">
-          <p className="text-sm text-gray-600">
+        <div className="mt-6 pt-5 border-t border-[#E2E8F0] dark:border-slate-800 text-center">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
             Already have an account?{" "}
-            <button
-              className="text-black font-medium hover:underline"
-              onClick={() => navigate("/login")}
-            >
+            <Link to="/login" className="text-[#3157D5] dark:text-[#6478F2] font-semibold hover:underline">
               Sign in
-            </button>
+            </Link>
           </p>
         </div>
       </div>
     </div>
-  )
-}
+  );
+};
 
-export default SignUp
+export default SignUp;

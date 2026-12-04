@@ -2,20 +2,41 @@ const express = require("express");
 const {
   createInvoice,
   getInvoices,
+  getNextInvoiceNumber,
   getInvoiceById,
   updateInvoice,
   deleteInvoice,
-} = require("../controllers/invoiceController.js");
-const { protect } = require("../middlewares/authMiddleware.js");
+  duplicateInvoice,
+  sendInvoiceEmail,
+  downloadInvoicePdf,
+} = require("../controllers/invoiceController");
+const { protect } = require("../middlewares/authMiddleware");
+const { emailLimiter } = require("../middlewares/rateLimiters");
+const { validate } = require("../middlewares/validate");
+const {
+  invoiceCreateSchema,
+  invoiceUpdateSchema,
+} = require("../validators/schemas");
 
 const router = express.Router();
 
-router.route("/").post(protect, createInvoice).get(protect, getInvoices);
+router.use(protect);
+
+router.get("/next-number", getNextInvoiceNumber);
+
+router
+  .route("/")
+  .post(validate(invoiceCreateSchema), createInvoice)
+  .get(getInvoices);
 
 router
   .route("/:id")
-  .get(protect, getInvoiceById)
-  .put(protect, updateInvoice)
-  .delete(protect, deleteInvoice)
+  .get(getInvoiceById)
+  .put(validate(invoiceUpdateSchema), updateInvoice)
+  .delete(deleteInvoice);
+
+router.post("/:id/duplicate", duplicateInvoice);
+router.post("/:id/send", emailLimiter, sendInvoiceEmail);
+router.get("/:id/pdf", downloadInvoicePdf);
 
 module.exports = router;
