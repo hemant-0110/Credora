@@ -15,7 +15,19 @@ An AI-powered full-stack business finance, invoicing, and cash-flow SaaS platfor
 
 **[Live Application](https://credora-zeta.vercel.app)** · **[Report Bug](https://github.com/hemant-0110/Credora/issues)** · **[Request Feature](https://github.com/hemant-0110/Credora/issues)**
 
+<br />
+
+[Overview](#overview) • [Visual Showcase](#visual-showcase) • [Architecture](#system-architecture) • [Security](#engineering--security-highlights) • [API Reference](#rest-api-reference) • [Setup](#getting-started-locally) • [Deployment](#production-deployment-vercel--render)
+
 </div>
+
+---
+
+<p align="center">
+  <a href="https://credora-zeta.vercel.app">
+    <img src="./screenshots/credora-hero.jpg" alt="Credora — Live Dark Mode Workspace & Hero" width="100%" />
+  </a>
+</p>
 
 ---
 
@@ -35,6 +47,39 @@ An AI-powered full-stack business finance, invoicing, and cash-flow SaaS platfor
 | **Financial Reports** | Profit & Loss, Revenue, Expenses, Outstanding Invoices, Customer Revenue, Monthly Summary, and Tax Summary with period comparisons and **CSV / PDF exports**. |
 | **Credora Intelligence** | Backend-only AI suite (Groq / Google Gemini) for natural-language invoice drafting, a data-grounded financial assistant, expense categorization, receipt/document extraction, payment reminder drafting, and financial insights. |
 | **Workspace Experience** | Complete Light & Dark theme persistence, collapsible responsive sidebar, global search across all financial records, in-app notification center, business branding settings, JSON data export, and account deletion. |
+
+---
+
+## Visual Showcase
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <strong>Core Capabilities</strong><br /><br />
+      <img src="./screenshots/credora-features.jpg" alt="Credora Core Capabilities" />
+    </td>
+    <td width="50%" align="center">
+      <strong>Workflow & Credora Intelligence</strong><br /><br />
+      <img src="./screenshots/credora-intelligence.jpg" alt="Credora Workflow and AI Intelligence" />
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <strong>Financial Visibility & Product Overview</strong><br /><br />
+      <img src="./screenshots/credora-analytics.jpg" alt="Credora Financial Visibility" width="85%" />
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>Explore Individual Screen Captures (Expand)</strong></summary>
+
+1. **Landing & Workspace Preview**: [credora-hero.jpg](./screenshots/credora-hero.jpg) — Dark/light theme toggle, clear value proposition, and live-styled workspace preview.
+2. **Core Capabilities**: [credora-features.jpg](./screenshots/credora-features.jpg) — Structured invoicing, Credora Intelligence, payment tracking, expenses, customer ledgers, and P&L reports.
+3. **Workflow & AI Extraction**: [credora-intelligence.jpg](./screenshots/credora-intelligence.jpg) — 3-step onboarding flow and prompt-to-invoice structured preview requiring confirmation.
+4. **Financial Visibility**: [credora-analytics.jpg](./screenshots/credora-analytics.jpg) — Cash-flow clarity, collections, and audit-ready CSV/PDF reporting.
+
+</details>
 
 ---
 
@@ -93,7 +138,8 @@ stateDiagram-v2
 
 ---
 
-## Project Structure
+<details>
+<summary><strong>Project Structure (Click to Expand)</strong></summary>
 
 ```text
 Credora/
@@ -117,14 +163,20 @@ Credora/
 │   │   ├── test/        # Component & context unit tests
 │   │   └── utils/       # API paths, Axios refresh interceptor, formatting helpers
 │   └── vercel.json      # Vercel SPA rewrite configuration
+├── screenshots/         # Credora product screenshots
 ├── .github/workflows/   # CI pipeline (backend tests, frontend tests, lint, Vite build)
 ├── docker-compose.yml   # Local multi-container setup
 └── render.yaml          # Render backend deployment blueprint
 ```
 
+</details>
+
 ---
 
 ## REST API Reference
+
+<details>
+<summary><strong>View All Backend Endpoints (Click to Expand)</strong></summary>
 
 | Group | Endpoints |
 | --- | --- |
@@ -138,6 +190,8 @@ Credora/
 | **Credora Intelligence** | `GET /api/ai/status` · `POST /api/ai/generate-invoice` · `POST /api/ai/financial-assistant` · `POST /api/ai/categorise-expense` · `POST /api/ai/generate-reminder` · `POST /api/ai/send-reminder` · `POST /api/ai/extract-document` · `POST /api/ai/financial-insights` |
 | **Notifications & Settings** | `GET /api/notifications` · `PUT /api/notifications/read-all` · `PUT /api/notifications/:id/read` · `DELETE /api/notifications/:id` · `GET /api/settings` · `PUT /api/settings` · `POST /api/settings/logo` · `GET /api/settings/export` · `DELETE /api/settings/account` |
 
+</details>
+
 ---
 
 ## Getting Started Locally
@@ -148,17 +202,11 @@ Credora/
 - MongoDB Atlas URI or local MongoDB instance
 - Optional for full integrations: Groq or Gemini API key, Resend API key, Cloudinary credentials
 
-### 1. Clone the Repository
+### 1. Clone & Configure Backend
 
 ```bash
 git clone https://github.com/hemant-0110/Credora.git
-cd Credora
-```
-
-### 2. Configure & Start Backend
-
-```bash
-cd backend
+cd Credora/backend
 npm install
 cp .env.example .env
 # Add MONGODB_URI, JWT secrets, and optional AI / Resend / Cloudinary keys
@@ -166,10 +214,10 @@ npm run verify:live
 npm run dev
 ```
 
-### 3. Configure & Start Frontend
+### 2. Configure & Start Frontend
 
 ```bash
-cd frontend/invoice-generator
+cd ../frontend/invoice-generator
 npm install
 cp .env.example .env
 # Set VITE_API_URL=http://localhost:8000
@@ -178,11 +226,17 @@ npm run dev
 
 Open `http://localhost:5173`.
 
-### Docker Compose
+<details>
+<summary><strong>Environment Variables & Docker Setup (Click to Expand)</strong></summary>
+
+- **Backend**: [backend/.env.example](backend/.env.example) (`PORT`, `MONGODB_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_PEPPER`, `CLIENT_URL`, `CORS_ORIGINS`, `AI_PROVIDER`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `AI_DAILY_LIMIT`, `AI_RPM_LIMIT`, `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_DAILY_LIMIT`, `EMAIL_HOURLY_LIMIT`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`)
+- **Frontend**: [frontend/invoice-generator/.env.example](frontend/invoice-generator/.env.example) (`VITE_API_URL`)
 
 ```bash
 docker-compose up --build
 ```
+
+</details>
 
 ---
 
